@@ -1,9 +1,9 @@
-/.catkin_tools/
-/build_debug/
-/devel_debug/
-/logs_debug/
-/build_release/
-/devel_release/
-/logs_release/
+/.colcon/
+/build/
+/install/
+/log/
+local_mount/build/
+local_mount/install/
+local_mount/log/
 .env
 .DS_Store

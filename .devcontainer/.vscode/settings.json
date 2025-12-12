@@ -4,6 +4,7 @@
     "files.associations": {
         "*.launch": "xml",
         "*.launch.xml": "xml",
+        "*.launch.py": "python",
         "*.test": "xml",
         "*.urdf.xacro": "xml",
         "*.urdf": "xml",
@@ -52,7 +53,8 @@
     "C_Cpp.intelliSenseCacheSize": 0,
     "C_Cpp.intelliSenseEngine": "Tag Parser",
     "python.analysis.extraPaths": [
-        "/opt/ros/noetic/lib/python3/dist-packages"
+        "/opt/ros/humble/lib/python3.10/site-packages",
+        "/opt/ros/humble/lib/python3/dist-packages"
     ],
     "terminal.integrated.profiles.linux": {
                     "bash": {

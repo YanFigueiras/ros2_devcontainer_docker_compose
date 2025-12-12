@@ -1,0 +1,50 @@
+name: <%= ENV.fetch("TMUX_SESSION_NAME", "openvins_stack") %>
+root: /home/ubuntu
+startup_window: Monitor
+pre_window: |
+  export ROS_DISTRO=${ROS_DISTRO:-humble}
+  source /opt/ros/$ROS_DISTRO/setup.bash
+  if [ -f /opt/open_vins_ws/install/setup.bash ]; then
+    source /opt/open_vins_ws/install/setup.bash
+  fi
+  if [ -f /home/ubuntu/ros_ws/install/setup.bash ]; then
+    source /home/ubuntu/ros_ws/install/setup.bash
+  fi
+  export RCUTILS_COLORIZED_OUTPUT=1
+windows:
+  - Monitor:
+      layout: even-horizontal
+      panes:
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "ROS2 NODES";
+          watch -n 2 'ros2 node list || true'
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "HTOP";
+          htop
+  - OpenVINS:
+      layout: even-vertical
+      panes:
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "OPENVINS";
+          ros2 launch ov_msckf subscribe.launch.py use_sim_time:=$SIMULATION || { echo "OpenVINS finalizado."; tail -f /dev/null; }
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "OPENVINS LOG";
+          tail -f /opt/open_vins_ws/log/latest/ov_msckf.log || tail -f /dev/null
+  - MAVROS:
+      layout: even-vertical
+      panes:
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "MAVROS";
+          ros2 launch mavros_bringup mavros_bridge.launch.py fcu_url:=$FCU_URL frame_id:=map || { echo "MAVROS finalizado."; tail -f /dev/null; }
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "POSE_HZ";
+          ros2 topic hz /mavros/local_position/pose
+  - Visualization:
+      layout: even-horizontal
+      panes:
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "RVIZ2";
+          ros2 run rviz2 rviz2 --ros-args --log-level info || { echo "RVIZ2 encerrado."; tail -f /dev/null; }
+        - |
+          tmux set -p -t "$TMUX_PANE" @label "TOPICS";
+          watch -n 2 'ros2 topic list | grep -E "ov_|mavros" || true'

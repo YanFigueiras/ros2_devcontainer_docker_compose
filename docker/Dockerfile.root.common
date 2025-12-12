@@ -3,11 +3,11 @@ ARG USER_GID=$USER_UID
 
 SHELL ["/bin/bash", "-c"]
 
-ENV ROS=/opt/ros/noetic/setup.bash
+ENV ROS=/opt/ros/humble/setup.bash
 ENV DEBIAN_FRONTEND=noninteractive
 ENV USERNAME=ubuntu
 ENV PASSWD=ubuntu
-ENV ROS_DISTRO=noetic
+ENV ROS_DISTRO=humble
 
 # Create the user
 RUN groupadd --gid $USER_GID $USERNAME \
@@ -24,6 +24,7 @@ RUN usermod -aG sudo,dialout ubuntu
 RUN apt-get install -y \
     xfce4 \
     xfce4-goodies \
+    xfce4-power-manager \
     tigervnc-standalone-server \
     tigervnc-common \
     gosu \
@@ -43,7 +44,14 @@ RUN apt-get install -y \
     mesa-utils \
     libompl-dev \
     ompl-demos \
+    libeigen3-dev \
+    libboost-all-dev \
+    libceres-dev \
     tmux \
+    tmuxinator \
+    upower \
+    policykit-1 \
+    geographiclib-tools \
     dbus-x11 \
     tree \
     wget \
@@ -59,35 +67,73 @@ RUN apt-get install -y \
     gnupg2 \
     firefox
 
+RUN mkdir -p /root/.tmux/plugins && \
+    rm -rf /root/.tmux/plugins/tpm /root/.tmux/plugins/tmux && \
+    git clone https://github.com/tmux-plugins/tpm /root/.tmux/plugins/tpm && \
+    git clone https://github.com/dracula/tmux /root/.tmux/plugins/tmux && \
+    mkdir -p /home/ubuntu/.tmux/plugins && \
+    rm -rf /home/ubuntu/.tmux/plugins/tpm /home/ubuntu/.tmux/plugins/tmux && \
+    git clone https://github.com/tmux-plugins/tpm /home/ubuntu/.tmux/plugins/tpm && \
+    git clone https://github.com/dracula/tmux /home/ubuntu/.tmux/plugins/tmux && \
+    chown -R ubuntu:ubuntu /home/ubuntu/.tmux
+
 # install ros packages (fix broken key)
-RUN sh -c 'echo "deb http://packages.ros.org/ros/ubuntu `lsb_release -sc` main" \
-    > /etc/apt/sources.list.d/ros-latest.list' && \
-    wget https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -O - | sudo apt-key add - && \
+RUN sh -c 'echo "deb http://packages.ros.org/ros2/ubuntu `lsb_release -sc` main" \
+    > /etc/apt/sources.list.d/ros2-latest.list' && \
+    wget https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -O - | apt-key add - && \
     apt update && \
     apt install -y \
-    ros-noetic-desktop-full \
-    ros-noetic-velodyne \
-    ros-noetic-velodyne-description \
-    ros-noetic-velodyne-simulator \
-    ros-noetic-geographic-info \
-    ros-noetic-robot-localization \
-    ros-noetic-twist-mux \
-    ros-noetic-pointcloud-to-laserscan \
-    ros-noetic-sensor-filters \
-    ros-noetic-gtsam \
-    ros-noetic-realsense2-camera \
-    ros-noetic-realsense2-description \
-    ros-noetic-gazebo-plugins \
-    ros-noetic-serial \
-    python3-catkin-tools \
+    ros-humble-desktop \
+    ros-humble-velodyne \
+    ros-humble-velodyne-description \
+    ros-humble-velodyne-simulator \
+    ros-humble-geographic-info \
+    ros-humble-robot-localization \
+    ros-humble-twist-mux \
+    ros-humble-pointcloud-to-laserscan \
+    ros-humble-gtsam \
+    ros-humble-realsense2-camera \
+    ros-humble-realsense2-description \
+    ros-humble-gazebo-ros-pkgs \
+    ros-humble-serial-driver \
+    ros-humble-usb-cam \
+    ros-humble-diagnostic-updater \
+    ros-humble-ros2bag \
+    ros-humble-rosbag2-storage-default-plugins \
+    ros-humble-rosbag2-storage-mcap \
+    ros-humble-rosbag2-transport \
+    python3-colcon-common-extensions \
     python3-rosdep \
     python3-vcstool \
-    python3-rosinstall \
-    python3-rosinstall-generator \
-    python3-wstool \
     python3-osrf-pycommon \
     python3-venv \
     python3-argcomplete
+
+# Install GeographicLib datasets required by MAVROS
+RUN /opt/ros/$ROS_DISTRO/lib/mavros/install_geographiclib_datasets.sh || true && \
+    geographiclib-get-geoids egm96-5 || true && \
+    test -f /usr/share/GeographicLib/geoids/egm96-5.pgm
+
+# Pre-install OpenVINS in a dedicated workspace
+RUN mkdir -p /opt/open_vins_ws/src && \
+    cd /opt/open_vins_ws/src && \
+    git clone --depth 1 https://github.com/rpng/open_vins.git && \
+    git clone --depth 1 -b ros2 https://github.com/mavlink/mavros.git && \
+    git clone --depth 1 -b ros2 https://github.com/mavlink/mavros_msgs.git && \
+    rosdep init 2>/dev/null || true && \
+    rosdep update && \
+    rosdep install --from-paths . --ignore-src --rosdistro $ROS_DISTRO -y && \
+    source /opt/ros/$ROS_DISTRO/setup.bash && \
+    cd /opt/open_vins_ws && \
+    parallel_workers=3 && \
+    export CMAKE_BUILD_PARALLEL_LEVEL="$parallel_workers" && \
+    export MAKEFLAGS="-j$parallel_workers" && \
+    colcon build --parallel-workers "$parallel_workers" --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo && \
+    rm -rf log && \
+    chown -R "$USERNAME:$USERNAME" /opt/open_vins_ws && \
+    pip install --no-cache-dir MAVProxy future
+
+
 
 # copy files from host to container
 COPY configs/supervisord/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
@@ -136,7 +182,8 @@ ADD .devcontainer/.vscode /home/ubuntu/.vscode
 
 # Source ROS environment automatically
 RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> /home/$USERNAME/.bashrc
-RUN echo "source /home/ubuntu/ros_ws/devel/setup.bash" >> /home/$USERNAME/.bashrc
+RUN echo "if [ -f /opt/open_vins_ws/install/setup.bash ]; then source /opt/open_vins_ws/install/setup.bash; fi" >> /home/$USERNAME/.bashrc
+RUN echo "if [ -f /home/ubuntu/ros_ws/install/setup.bash ]; then source /home/ubuntu/ros_ws/install/setup.bash; fi" >> /home/$USERNAME/.bashrc
 
 # create logs for supervisor
 RUN mkdir -p /var/log/supervisor
@@ -163,12 +210,9 @@ COPY configs/ros_file_templates /home/ubuntu/ros_file_templates
 RUN chown -R "$USERNAME:$USERNAME" "/home/ubuntu"
 RUN sed -i "s/password = WebUtil.getConfigVar('password');/password = '$PASSWD'/" /usr/lib/novnc/app/ui.js
 
-# prepare logger
-RUN mkdir -p /var/log/val_logger/noetic_devel
-RUN chown -R ubuntu: /var/log/val_logger/
-
 # Disable IPv6 within the container
-RUN echo "blacklist ipv6" >> /etc/modprobe.d/blacklist.conf && \
+RUN mkdir -p /etc/modprobe.d && \
+    echo "blacklist ipv6" >> /etc/modprobe.d/blacklist.conf && \
     echo "net.ipv6.conf.all.disable_ipv6 = 1" >> /etc/sysctl.conf && \
     echo "net.ipv6.conf.default.disable_ipv6 = 1" >> /etc/sysctl.conf && \
     echo "net.ipv6.conf.lo.disable_ipv6 = 1" >> /etc/sysctl.conf && \

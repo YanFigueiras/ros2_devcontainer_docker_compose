@@ -1,6 +1,6 @@
 # syntax = edrevo/dockerfile-plus
 
-FROM osrf/ros:noetic-desktop-full AS amd64_build_state
+FROM osrf/ros:humble-desktop-full AS amd64_build_state
 
 INCLUDE+ docker/Dockerfile.root.common
 

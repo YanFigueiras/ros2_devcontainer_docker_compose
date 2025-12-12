@@ -1,3 +1,5 @@
 *
 !.gitignore
 !MOUNT_README.md
+!src/
+!src/**

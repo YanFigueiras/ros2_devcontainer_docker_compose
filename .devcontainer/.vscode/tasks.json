@@ -70,18 +70,18 @@
             }
         },
         {
-            "label": "roscore",
+            "label": "ros2_talker",
             "type": "shell",
-            "command": "bash -i -c roscore",
+            "command": "bash -i -c 'ros2 run demo_nodes_cpp talker'",
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
             }
         },
         {
-            "label": "rviz",
+            "label": "rviz2",
             "type": "shell",
-            "command": "bash -i -c 'rosrun rviz rviz'",
+            "command": "bash -i -c 'ros2 run rviz2 rviz2'",
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
@@ -106,7 +106,7 @@
             "id": "dependingPackages",
             "type": "promptString",
             "description": "Please enter name of depending packages",
-            "default": "roscpp std_msgs"
+            "default": "rclcpp std_msgs"
         },
         {
             "id": "openSimpleBrowserVNC",

@@ -1,5 +1,13 @@
 #!/bin/bash
+set -euo pipefail
 
-catkin config --profile release -x _release --extend /opt/ros/noetic --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-catkin config --profile debug -x _debug --extend /opt/ros/noetic --cmake-args -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-catkin profile set release
+source /opt/ros/$ROS_DISTRO/setup.bash
+
+mkdir -p /home/ubuntu/ros_ws/src
+cd /home/ubuntu/ros_ws
+
+# Prime the colcon workspace with compile commands for IDE features
+parallel_workers=3
+export CMAKE_BUILD_PARALLEL_LEVEL="$parallel_workers"
+export MAKEFLAGS="-j$parallel_workers"
+colcon build --parallel-workers "$parallel_workers" --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON

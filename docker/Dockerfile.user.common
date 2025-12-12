@@ -4,9 +4,9 @@ USER $USERNAME
 RUN echo "export PS1='\[\e[38;5;216m\]\u\[\e[38;5;160m\]@\[\e[38;5;202m\]\h \[\e[38;5;131m\]\w \[\033[0m\]$ " >> /home/ubuntu/.bashrc
 
 # prepare virtualenv
-RUN python3 -m venv /home/ubuntu/.py3.8
-RUN echo -e "source /home/ubuntu/.py3.8/bin/activate" >> /home/ubuntu/.bashrc
-RUN source /home/ubuntu/.py3.8/bin/activate && pip install open3d scipy
+RUN python3 -m venv /home/ubuntu/.py3
+RUN echo -e "source /home/ubuntu/.py3/bin/activate" >> /home/ubuntu/.bashrc
+RUN source /home/ubuntu/.py3/bin/activate && pip install --upgrade pip && pip install open3d scipy
 
 RUN touch /home/ubuntu/.Xauthority
 

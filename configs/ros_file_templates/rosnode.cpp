@@ -1,20 +1,32 @@
-#include <ros/ros.h>
-#include <std_msgs/String.h>
+// Example ROS 2 node template using rclcpp
+#include <chrono>
+#include <memory>
 
-int main(int argc, char **argv) {
-    ros::init(argc, argv, "node_name");
-    ros::NodeHandle n;
-    std_msgs::String msg;
-    ros::Publisher pub = n.advertise<std_msgs::String>("topic_name", 1000);
-    ros::Rate rate(10);
+#include "rclcpp/rclcpp.hpp"
+#include "std_msgs/msg/string.hpp"
 
-    while (ros::ok()) {
-        msg.data = "";
-        pub.publish(msg);
+using namespace std::chrono_literals;
 
-        ros::spinOnce();
-        rate.sleep();
+class MinimalPublisher : public rclcpp::Node {
+public:
+    MinimalPublisher() : rclcpp::Node("minimal_publisher") {
+        publisher_ = this->create_publisher<std_msgs::msg::String>("topic_name", 10);
+        timer_ = this->create_wall_timer(
+            500ms, [this]() {
+                auto message = std_msgs::msg::String();
+                message.data = "Hello from ROS 2";
+                publisher_->publish(message);
+            });
     }
 
+private:
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
+    rclcpp::TimerBase::SharedPtr timer_;
+};
+
+int main(int argc, char **argv) {
+    rclcpp::init(argc, argv);
+    rclcpp::spin(std::make_shared<MinimalPublisher>());
+    rclcpp::shutdown();
     return 0;
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>usb_cam_bringup</name>
+  <version>0.1.0</version>
+  <description>Launch utilities for bringing up USB cameras using the ros2 usb_cam driver.</description>
+  <maintainer email="yanfigueiras@gmail.com">Yan Figueiras</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <depend>launch</depend>
+  <depend>launch_ros</depend>
+  <depend>rclpy</depend>
+  <exec_depend>usb_cam</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+</package>

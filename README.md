@@ -14,6 +14,8 @@ A  `development container` (or dev container for short) allows you to use a cont
 - A `ssh` server, to allow direct access from outside (`ssh ubuntu@localhost -p 3022`);
 - A web `vscode` server for easy remote access when deploying it on the robot (http://localhost:3081/);
 - Automatic `xcode +` command executed on each attachment for local X forwarding;
+- Preinstalled ROS 2 Humble stack with OpenVINS dependencies (rosbag2, Eigen, Boost, Ceres) and a ready-to-use OpenVINS workspace under `/opt/open_vins_ws`;
+- MAVROS (plus GeographicLib datasets) and MAVProxy ready for PX4/ArduPilot integration out of the box;
 - Custom environment and VScode configurations:
   - Open split terminals on launch;
   - Setup all environments variables automatically for running ROS 2;
@@ -77,6 +79,75 @@ Once the container is up, then you can access the services via:
 - SSH: `ssh ubuntu@localhost -p 3022`
   - user: `ubuntu`
   - pass: `ubuntu`
+
+### USB camera bringup package
+
+The workspace already ships with a ROS 2 package `usb_cam_bringup` that wraps the [`usb_cam`](https://github.com/ros-drivers/usb_cam) driver. After attaching to the container run:
+
+```bash
+cd ~/ros_ws
+parallel_workers=3
+export CMAKE_BUILD_PARALLEL_LEVEL="$parallel_workers"
+export MAKEFLAGS="-j$parallel_workers"
+colcon build --parallel-workers "$parallel_workers" --packages-select usb_cam_bringup
+source install/setup.bash
+ros2 launch usb_cam_bringup usb_cam.launch.py device:=/dev/video0 image_width:=1920 image_height:=1080
+```
+
+Override the `device`, `image_width`, `image_height`, `framerate`, or `pixel_format` launch arguments to match your camera.
+
+### OpenVINS workspace
+
+The container also includes a pre-built OpenVINS workspace in `/opt/open_vins_ws` that is sourced automatically. Launch any of the examples right away, e.g.:
+
+```bash
+ros2 launch ov_msckf subscribe.launch.py
+```
+
+If you want to hack on OpenVINS, clone it inside `~/ros_ws/src/` (or edit `/opt/open_vins_ws/src/open_vins`) and rebuild:
+
+```bash
+cd /opt/open_vins_ws
+parallel_workers=3
+export CMAKE_BUILD_PARALLEL_LEVEL="$parallel_workers"
+export MAKEFLAGS="-j$parallel_workers"
+colcon build --parallel-workers "$parallel_workers" --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
+source install/setup.bash
+```
+
+### Tmux automations (OpenVINS + MAVROS)
+
+The repository now ships a host-synced folder `local_tmux/` (mounted inside the container as `/home/ubuntu/tmux_shared`) with ready-to-use tmux/tmuxinator assets:
+
+- `.tmux.conf`: shared tmux configuration with Dracula theme, pane labels, synchronize toggle on `y`, and a status button that triggers `/home/ubuntu/tmux_shared/scripts/shutdown_stack.sh` to stop ROS 2 launches and kill the tmux session.
+- `session.yml`: a tmuxinator project that prepares ROS 2, `/opt/open_vins_ws`, and `~/ros_ws` overlays and opens four windows: Monitor (node list + htop), OpenVINS (launch + log follower), MAVROS (bridge + topic Hz), and Visualization (RViz 2 + topic watcher).
+- `start.sh`: helper that symlinks the config, exports networking variables, picks a default MAVROS `FCU_URL` for `simulation` (`udp://:14550@127.0.0.1:14557`) or `hardware` (`serial:///dev/ttyUSB0:921600`), and boots the tmuxinator session (`$TMUX_SESSION_NAME`, default `openvins_stack`).
+
+Usage (inside the container shell):
+
+```bash
+# Simulation stack (use FCU_URL env to override the MAVLink endpoint)
+/home/ubuntu/tmux_shared/start.sh simulation
+
+# Hardware stack
+FCU_URL=serial:///dev/ttyACM0:921600 /home/ubuntu/tmux_shared/start.sh hardware
+```
+
+If a session with the same name is already active, the script simply attaches to it. Press the red "🛑 ENCERRAR TODOS" status button (or `prefix + x`) to stop the stack through `scripts/shutdown_stack.sh`.
+
+### MAVROS ready (plus MAVProxy CLI)
+
+The `/opt/open_vins_ws` workspace includes the MAVROS ros2 branch so it is ready once the container starts, and `local_mount/src` bundles a tiny `mavros_bringup` package with a configurable launch file. Use MAVProxy directly from the CLI (installed via pip) whenever you need a MAVLink console/map.
+
+```bash
+# MAVROS bridge with default parameters
+ros2 launch mavros_bringup mavros_bridge.launch.py fcu_url:=udp://:14550@127.0.0.1:14557
+
+# MAVProxy ground station (run from a terminal)
+mavproxy.py --master=udp:127.0.0.1:14550 --console --map
+```
+
+Adjust the connection strings as needed for your FCU or simulator setup.
  
 ## Know issues
 
